@@ -1,0 +1,29 @@
+name: Sync manifest from latest release
+
+on:
+  schedule:
+    - cron: "27 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update bucket/precono.json when the release changes
+        run: |
+          tmp="$(mktemp)"
+          curl -fsSL -o "$tmp" https://github.com/precono/precono-rs/releases/latest/download/scoop-precono.json
+          if cmp -s "$tmp" bucket/precono.json; then
+            echo "precono Scoop manifest is already up to date"
+            exit 0
+          fi
+          cp "$tmp" bucket/precono.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bucket/precono.json
+          git commit -m "Update precono manifest"
+          git push
