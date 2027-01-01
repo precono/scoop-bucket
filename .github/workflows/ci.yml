@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Validate manifest structure and archive hash
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import urllib.request
+
+          manifest = json.load(open("bucket/precono.json", encoding="utf-8"))
+          for key in ("version", "description", "homepage", "license", "architecture", "bin"):
+              assert key in manifest, f"missing {key}"
+          for name in ("precono.exe", "preconod.exe", "precono-lsp.exe", "precono-mcp.exe"):
+              assert name in manifest["bin"], f"missing binary {name}"
+          entry = manifest["architecture"]["64bit"]
+          with urllib.request.urlopen(entry["url"], timeout=120) as response:
+              digest = hashlib.sha256(response.read()).hexdigest()
+          assert digest == entry["hash"], f"{entry['url']}: {digest} != {entry['hash']}"
+          print(f"verified {entry['url']}")
+          PY
